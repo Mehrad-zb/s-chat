@@ -1,0 +1,55 @@
+name: ELIWAN Alphabet APK
+
+on:
+  push:
+    branches: [eliwan]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Pack the fonts inside the app
+        run: |
+          mkdir -p app/src/main/assets/fonts
+          cd app/src/main/assets/fonts
+          base=https://github.com/google/fonts/raw/main/ofl
+          curl -fsSL -o Andika-Regular.ttf "$base/andika/Andika-Regular.ttf" || echo "::warning::Andika Regular not downloaded"
+          curl -fsSL -o Andika-Bold.ttf "$base/andika/Andika-Bold.ttf" || echo "::warning::Andika Bold not downloaded"
+          curl -fsSL -o Fredoka.ttf "$base/fredoka/Fredoka%5Bwdth%2Cwght%5D.ttf" || echo "::warning::Fredoka not downloaded"
+          find . -size 0 -delete
+          ls -la
+
+      - name: Build APK
+        run: gradle assembleRelease --no-daemon
+
+      - name: Name the file
+        run: cp app/build/outputs/apk/release/app-release.apk ELIWAN-Alphabet.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ELIWAN-Alphabet-apk
+          path: ELIWAN-Alphabet.apk
+
+      - name: Publish download link
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete eliwan-latest --yes --cleanup-tag 2>/dev/null || true
+          gh release create eliwan-latest ELIWAN-Alphabet.apk --target eliwan --prerelease \
+            --title "ELIWAN Alphabet for Android (build ${{ github.run_number }})" \
+            --notes "Download ELIWAN-Alphabet.apk on the phone or tablet and install it. Works without internet."
